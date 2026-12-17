@@ -47,7 +47,7 @@
 | --- | --- | --- |
 | `/metrics` 里没有业务指标 | 没 `RegisterGauge` 或注册在别的进程/没执行到 | 启动时注册；指标名不带前缀（`rooms` → `opskit_rooms`） |
 | 业务指标是 `NaN` | 回调返回 `null` 或抛异常 | 看回调实现（场景不可用/超时）；本身是设计行为 |
-| 指标名/前缀不对 | 默认 `opskit_` | 看 `OpsKitOptions.MetricPrefix`；旧项目设 `MetricPrefix="rr_"` |
+| 指标名/前缀不对 | 默认 `opskit_` | 看 `OpsKitOptions.MetricPrefix`；旧项目设 `MetricPrefix="svc_"` |
 | `/metrics` 里 `opskit_server_info{version=...}` 是 `1.0.0.0` | 没设 `OPS_VERSION` 且程序集版本是默认 | 镜像注入 `OPS_VERSION=${GIT_SHA}` 或 `OpsKitOptions.Version` |
 | `instance` 是 `机器名:pid` 而不是 Pod 名 | 没注入 `POD_NAME` 且没设 `OPS_INSTANCE_ID` | K8s Deployment 注入 `POD_NAME` down-ward API（模板已加） |
 | 审计为空 | 还没执行过 POST；或 `limit` 被夹到 capacity；或用 GET 调用 | POST（排空/停机/自定义 POST）才记审计；重启后内存审计清空 |

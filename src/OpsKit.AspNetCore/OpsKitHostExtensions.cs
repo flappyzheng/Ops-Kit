@@ -15,7 +15,7 @@ namespace OpsKit.AspNetCore
         /// 一行接入 OpsKit：注册 /admin 管理端、/healthCheck /ready /version /metrics、/internal/drain /internal/shutdown，
         /// 并对所有请求统计在途/总请求数。必须在 UseRouting/UseEndpoints 之前或任意早期位置调用。
         /// </summary>
-        /// <param name="app">ASP.NET Core 管线（WebApplication / Fantasy WebApplication 均可）。</param>
+        /// <param name="app">ASP.NET Core 管线（WebApplication 或任意 IApplicationBuilder 管线均可）。</param>
         /// <param name="options">配置；为空时使用 <see cref="ServerLifecycle.Options"/>（若未 Configure 则用默认 OPS_ 前缀）。</param>
         /// <param name="configureRegistry">注册业务自定义管理接口（/admin/api/xxx）。</param>
         public static OpsKitAdminRegistry UseOpsKit(this IApplicationBuilder app, OpsKitOptions? options = null, Action<OpsKitAdminRegistry>? configureRegistry = null)

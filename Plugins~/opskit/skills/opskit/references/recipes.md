@@ -111,23 +111,23 @@ OpsMetrics.RegisterGauge("lobby_sessions", "大厅在线会话数", () =>
   for: 2m
 ```
 
-## 5. 兼容旧环境变量与指标前缀
+## 5. 兼容自有环境变量与指标前缀
 
-已有项目（如 RollsRoyce）沿用 `RR_` 前缀：
+已有项目沿用自有前缀（示例 `APP_` / `svc_`）：
 
 ```csharp
 var options = new OpsKitOptions
 {
-    EnvPrefix = "RR_",         // 读 RR_MODE / RR_DRAIN_TIMEOUT_SECONDS / RR_ADMIN_ACCOUNTS / RR_ADMIN_USER / RR_ADMIN_PASSWORD / RR_ADMIN_DISABLE / RR_INSTANCE_ID / RR_VERSION
-    MetricPrefix = "rr_",      // 指标输出 rr_server_info / rr_server_ready / rr_drain_* ...
-    Title = "RollsRoyce Admin",
-    AdminRealm = "RollsRoyce Admin",
+    EnvPrefix = "APP_",        // 读 APP_MODE / APP_DRAIN_TIMEOUT_SECONDS / APP_ADMIN_ACCOUNTS / APP_ADMIN_USER / APP_ADMIN_PASSWORD / APP_ADMIN_DISABLE / APP_INSTANCE_ID / APP_VERSION
+    MetricPrefix = "svc_",     // 指标输出 svc_server_info / svc_server_ready / svc_drain_* ...
+    Title = "My Server Admin",
+    AdminRealm = "My Server Admin",
 };
 app.UseOpsKit(options, registry => { /* 业务接口 */ });
 ```
 
-- 若旧变量叫 `RR_SERVER_VERSION` 而 `ResolveVersion` 读 `RR_VERSION`：在启动前 `Environment.SetEnvironmentVariable("RR_VERSION", Environment.GetEnvironmentVariable("RR_SERVER_VERSION"))`，或 `options.Version = 你的版本`。
-- 若旧管理端在独立端口（如 28080），可在该端口 Host 上 `UseOpsKit`，业务主端口只需探针时可用第二个 Host 或只在管理端 Host 上挂全部（`/healthCheck` 等也可在该端口）。
+- 若版本变量名不同：启动前把值写进 `options.Version`，或设置对应 `{prefix}VERSION`。
+- 若旧管理端在独立端口：可在该端口 Host 上 `UseOpsKit`，业务主端口只挂探针，或只在管理端 Host 上挂全部（`/healthCheck` 等也可在该端口）。
 
 ## 6. 独立管理端口 / 仅暴露探针
 

@@ -22,7 +22,7 @@ OpsKit 把「管理端 + 优雅发布 + 探针 + 指标 + 部署套件」打包�
 4. **一行接入**：`app.UseOpsKit(options, registry => ...)`；之后 `app.RunAsync()` 或自己管 start/stop 均可。中间件不依赖 Endpoint Routing/MVC，Fantasy Web Scene、WebApplication、手写 `app.Use` 管线都能挂。
 5. **账号安全默认值**：非生产未配置账号回落到 `admin/admin123`（启动告警）；`mode=prod` 未配置 `OPS_ADMIN_ACCOUNTS`/`OPS_ADMIN_USER+PASSWORD` 或 `OPS_ADMIN_DISABLE=1` 时管理端整体禁用（`/admin` 404）。
 6. **POST 自动审计**：管理端所有 POST（排空/停机/业务自定义 POST）进 `AdminAuditLog` 内存环形缓冲，`GET /admin/api/audit?limit=100` 最新在前；启动日志也会打印。
-7. **环境变量前缀可换**：默认 `OPS_`，已有项目可设 `OpsKitOptions.EnvPrefix = "RR_"`、`MetricPrefix = "rr_"` 复用原变量/指标名。
+7. **环境变量前缀可换**：默认 `OPS_`，已有项目可设 `OpsKitOptions.EnvPrefix = "APP_"`、`MetricPrefix = "svc_"` 复用原变量/指标名。
 
 ## 2. 安装 / 接入
 
@@ -176,7 +176,7 @@ OpsMetrics.RegisterGauge("rooms_active", "活跃房间数", () => RoomCountOrNul
 | 收到 SIGTERM 后进程没退出 | 没调 `ServerLifecycle.ConfigureShutdownCallback` 取消主循环/停 Host，或主流程不是等待该 token |
 | 排空超时仍卡住 | drain handler 超过 `timeout + 10s` 会打警告继续退出；检查 handler 内部是否忽略传入 timeout |
 | `/ready` 一直 503 | `Phase != Running`，或 `SetReadinessProbe` 返回 false / 抛异常；看 `/ready` 的 `reason` |
-| 指标名不对 | 前缀默认 `opskit_`；改 `MetricPrefix` 或看 `/metrics` 实际文本；旧项目可设 `EnvPrefix="RR_"` + `MetricPrefix="rr_"` 复用原变量/指标名 |
+| 指标名不对 | 前缀默认 `opskit_`；改 `MetricPrefix` 或看 `/metrics` 实际文本；旧项目可设 `EnvPrefix="APP_"` + `MetricPrefix="svc_"` 复用原变量/指标名 |
 | 自定义管理接口 404 | 路径必须挂在 `/admin/api/{path}`，方法（GET/POST）要匹配；path 不支持路由参数 |
 | 中间件放在 `UseRouting` 之后请求不进 OpsKit | `UseOpsKit` 必须放在管线前部（`UseRouting/UseEndpoints` 之前） |
 
@@ -185,7 +185,7 @@ OpsMetrics.RegisterGauge("rooms_active", "活跃房间数", () => RoomCountOrNul
 ## 9. 参考文档（按需读取）
 
 - `references/api.md`：Core / AspNetCore 全部公开 API 签名与行为。
-- `references/integration.md`：ASP.NET Core 最小 API、WebApplication `RunAsync`、Fantasy Web Scene、纯控制台（Core-only）接入步骤；环境变量/账号/探针/自定义接口完整示例。
+- `references/integration.md`：ASP.NET Core 最小 API、WebApplication `RunAsync`、已有 Web 场景管线、纯控制台（Core-only）接入步骤；环境变量/账号/探针/自定义接口完整示例。
 - `references/k8s.md`：Dockerfile 模板、K8s 滚动与蓝绿清单、Prometheus 抓取/告警、CI、脚本与参数速查。
 - `references/recipes.md`：常见配方（游戏服 drain 收尾、等待房间、数据库 readiness、业务 Gauge、自定义管理接口、多环境账号、独立管理端口、兼容旧前缀）。
 - `references/troubleshooting.md`：按症状排查表。

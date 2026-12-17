@@ -141,32 +141,32 @@ namespace OpsKit.Verify
 
         static void TestOptionsEnv()
         {
-            var options = new OpsKitOptions { EnvPrefix = "RR_", Version = "9.9.9", DefaultDrainTimeoutSeconds = 30 };
+            var options = new OpsKitOptions { EnvPrefix = "APP_", Version = "9.9.9", DefaultDrainTimeoutSeconds = 30 };
             ServerLifecycle.Configure(options);
             AssertEq("9.9.9", ServerLifecycle.Version, "version from options");
             AssertEq(30.0, ServerLifecycle.DefaultTimeout.TotalSeconds, "default timeout from options");
             AssertEq("local", options.ResolveMode(), "default mode");
 
-            Environment.SetEnvironmentVariable("RR_DRAIN_TIMEOUT_SECONDS", "7");
+            Environment.SetEnvironmentVariable("APP_DRAIN_TIMEOUT_SECONDS", "7");
             AssertEq(7.0, ServerLifecycle.DefaultTimeout.TotalSeconds, "timeout from prefixed env");
             Environment.SetEnvironmentVariable("OPS_DRAIN_TIMEOUT_SECONDS", "99");
             AssertEq(7.0, ServerLifecycle.DefaultTimeout.TotalSeconds, "other prefix ignored");
 
-            Environment.SetEnvironmentVariable("RR_MODE", "staging");
+            Environment.SetEnvironmentVariable("APP_MODE", "staging");
             AssertEq("staging", options.ResolveMode(), "prefixed mode");
             Environment.SetEnvironmentVariable("MODE", "prod");
             AssertEq("staging", options.ResolveMode(), "prefixed mode wins over MODE");
 
-            Environment.SetEnvironmentVariable("RR_MODE", null);
-            Environment.SetEnvironmentVariable("RR_VERSION", "2.5.0");
-            var options2 = new OpsKitOptions { EnvPrefix = "RR_" };
+            Environment.SetEnvironmentVariable("APP_MODE", null);
+            Environment.SetEnvironmentVariable("APP_VERSION", "2.5.0");
+            var options2 = new OpsKitOptions { EnvPrefix = "APP_" };
             ServerLifecycle.Configure(options2);
             AssertEq("prod", options2.ResolveMode(), "falls back to MODE");
             AssertEq("2.5.0", options2.ResolveVersion(), "version from prefixed env");
 
-            Environment.SetEnvironmentVariable("RR_INSTANCE_ID", "rr-1");
+            Environment.SetEnvironmentVariable("APP_INSTANCE_ID", "app-1");
             ServerLifecycle.Configure(options);
-            AssertEq("rr-1", ServerLifecycle.InstanceId, "instance id from prefixed env");
+            AssertEq("app-1", ServerLifecycle.InstanceId, "instance id from prefixed env");
         }
 
         static void TestLifecycleDrainFlow()
@@ -361,8 +361,8 @@ namespace OpsKit.Verify
             Assert(OpsMetrics.UnregisterGauge("custom_rooms"), "unregister existing");
             Assert(!OpsMetrics.RenderPrometheus().Contains("opskit_custom_rooms"), "gauge removed");
 
-            ServerLifecycle.Configure(new OpsKitOptions { Version = "1.2.3", InstanceId = "inst-1", MetricPrefix = "rr_" });
-            Assert(OpsMetrics.RenderPrometheus().Contains("rr_server_info{version=\"1.2.3\",instance=\"inst-1\"} 1"), "custom prefix");
+            ServerLifecycle.Configure(new OpsKitOptions { Version = "1.2.3", InstanceId = "inst-1", MetricPrefix = "svc_" });
+            Assert(OpsMetrics.RenderPrometheus().Contains("svc_server_info{version=\"1.2.3\",instance=\"inst-1\"} 1"), "custom prefix");
         }
 
         // ---------------- HTTP integration tests ----------------

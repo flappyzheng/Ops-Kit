@@ -70,28 +70,28 @@ await app.RunAsync();
 
 注意：`ConfigureShutdownCallback` 必须在 `UseOpsKit` 之后不会被覆盖（`UseOpsKit` 不会改动它）；`app.Lifetime.StopApplication()` 触发 Host 正常停止，`RunAsync` 返回。
 
-## 3. Fantasy Web Scene / 已有 ASP.NET Core 管线
+## 3. 已有 ASP.NET Core 管线 / 第三方框架 Web 场景
 
 `OpsKitMiddleware` 只依赖 `Microsoft.AspNetCore.Http.HttpContext` 与 `RequestDelegate`，可以直接挂到任何 `IApplicationBuilder`：
 
 ```csharp
-// 例：Fantasy 的 Web Scene 启动回调中
+// 例：第三方服务器框架 Web 场景的启动回调中
 app.UseOpsKit(new OpsKitOptions
 {
-    EnvPrefix = "RR_",                 // 复用原有 RR_ 环境变量
-    MetricPrefix = "rr_",              // 复用原指标名
-    Title = "RollsRoyce Admin",
+    EnvPrefix = "APP_",                // 复用自有 APP_ 环境变量
+    MetricPrefix = "svc_",             // 复用原指标名
+    Title = "My Server Admin",
 }, registry =>
 {
     registry.MapGet("rooms", ctx => roomsSnapshot(), "房间列表");
     registry.MapPost("sessions/kick", (ctx, body) => Kick(body), "踢下线");
 });
-// 旧项目若把 admin 和探针拆成两个端口，可在两个 Host 上分别 use 同一个 registry（或只把 OpsKit 挂主端口）。
+// 若需要管理端与探针拆成两个端口，可在两个 Host 上分别 use 同一个 registry。
 ```
 
-- 原有 `RR_DRAIN_TIMEOUT_SECONDS`、`RR_MODE`、`RR_ADMIN_ACCOUNTS`、`RR_ADMIN_USER/PASSWORD`、`RR_ADMIN_DISABLE`、`RR_INSTANCE_ID`、`RR_VERSION`（或 `RR_SERVER_VERSION` 可由业务自己塞进 `OpsKitOptions.Version`）等变量无需改名。
-- 业务自己的 `ServerLifecycle` 兼容层：旧代码若已有自己的 `ServerLifecycle`，可让旧方法转发到 OpsKit 的 `ServerLifecycle.BeginDrain` / `RegisterDrainHandler`，或直接替换调用点。
-- 若业务与 Game 场景线程交互（如统计在线人数/房间），在管理接口回调里用原有线程安全手段/超时抓取，拿不到返回 `null`（指标输出 `NaN`）。
+- 原有 `APP_DRAIN_TIMEOUT_SECONDS`、`APP_MODE`、`APP_ADMIN_ACCOUNTS`、`APP_ADMIN_USER/PASSWORD`、`APP_ADMIN_DISABLE`、`APP_INSTANCE_ID`、`APP_VERSION` 等变量无需改名。
+- 业务已有自己的生命周期类时，可让旧方法转发到 OpsKit 的 `ServerLifecycle.BeginDrain` / `RegisterDrainHandler`，或直接替换调用点。
+- 若业务与管理接口需跨线程交互（如统计在线人数/房间），在回调里用线程安全手段/超时抓取，拿不到返回 `null`（指标输出 `NaN`）。
 
 ## 4. 纯控制台 / 非 ASP.NET 进程（只用 Core）
 

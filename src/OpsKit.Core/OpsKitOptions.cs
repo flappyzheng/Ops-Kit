@@ -6,7 +6,7 @@ namespace OpsKit
     /// OpsKit 配置。环境变量统一用 <see cref="EnvPrefix"/> 前缀（默认 OPS_）：
     /// OPS_DRAIN_TIMEOUT_SECONDS / OPS_INSTANCE_ID / OPS_VERSION / OPS_MODE /
     /// OPS_ADMIN_ACCOUNTS / OPS_ADMIN_USER / OPS_ADMIN_PASSWORD / OPS_ADMIN_DISABLE。
-    /// 已有项目可设 EnvPrefix = "RR_" 等复用原有变量名。
+    /// 已有项目可设 EnvPrefix = "APP_" 等复用原有变量名。
     /// </summary>
     public sealed class OpsKitOptions
     {

@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Http;
 namespace OpsKit.AspNetCore
 {
     /// <summary>
-    /// OpsKit 统一中间件（不依赖 Endpoint Routing / MVC，可直接 Use 到任何 ASP.NET Core 管线，包括 Fantasy Web Scene）：
+    /// OpsKit 统一中间件（不依赖 Endpoint Routing / MVC，可直接 Use 到任何 ASP.NET Core 管线，包括第三方框架的 Web 管线）：
     /// <list type="bullet">
     /// <item>/admin...：Basic Auth → 管理端页面 / 生命周期排空 / 审计 / 自定义接口；</item>
     /// <item>/healthCheck /ready /version /metrics：K8s 探针与监控；</item>

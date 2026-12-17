@@ -20,7 +20,7 @@
 - **健康与版本**：`/healthCheck`（liveness，可挂探针）、`/ready`（readiness，Draining 自动 503，可挂依赖探针）、`/version`（版本/实例/阶段/截止时间/在途请求/排空次数）。
 - **Prometheus 指标**：`/metrics` 输出 `opskit_server_info`、`opskit_server_lifecycle_state`、`opskit_server_ready`、`opskit_drain_*`、`opskit_http_*`、`opskit_process_*`，支持 `OpsMetrics.RegisterGauge` 注册业务 Gauge，前缀可改。
 - **管理端 `/admin`**：内嵌单页（无外部静态资源），Basic Auth；总览 + 「发布」排空/停机 + 「接口」调用业务注册的自定义管理 API + 「审计」记录；所有 POST 自动记审计。
-- **零侵入中间件**：不依赖 Endpoint Routing / MVC，Fantasy Web Scene、WebApplication、自定义 `app.Use(...)` 管线都能用。
+- **零侵入中间件**：不依赖 Endpoint Routing / MVC，WebApplication、第三方框架 Web 管线、自定义 `app.Use(...)` 管线都能用。
 - **部署套件**：滚动与蓝绿两套 K8s 模板、`rolling-release.sh`、`bluegreen-release.sh`（自动回滚）、`admin-ops.sh`、`local-smoke.sh`、`release.sh`、Prometheus 规则、CI 示例。
 
 ## 快速开始
@@ -33,7 +33,7 @@
 <ProjectReference Include="path/to/OpsKit/src/OpsKit.AspNetCore/OpsKit.AspNetCore.csproj" />
 ```
 
-（非 ASP.NET 场景，如纯控制台 / Fantasy 进程内部，只引用 `OpsKit.Core` 即可使用生命周期状态机与指标。）
+（非 ASP.NET 场景，如纯控制台 / 后台工作进程，只引用 `OpsKit.Core` 即可使用生命周期状态机与指标。）
 
 ### 2. 接入（最小示例，见 `samples/MinimalServer/Program.cs`）
 
@@ -85,7 +85,7 @@ bash deploy/scripts/local-smoke.sh
 - 运维接口：`/healthCheck`、`/ready`、`/version`、`/metrics`；本机回环可调 `POST /internal/drain?timeoutSec=30`、`POST /internal/shutdown`
 - 命令行：`HTTP_BASE=http://127.0.0.1:3000 bash deploy/scripts/admin-ops.sh health`、`status`、`overview`、`metrics`、`drain 30 "发布"`、`routes`、`call POST echo '{"a":1}'`、`audit 20`
 
-## 配置（环境变量，前缀默认 `OPS_`，可改为 `RR_` 等复用已有变量）
+## 配置（环境变量，前缀默认 `OPS_`，可改为 `APP_`、`SVC_` 等复用已有变量）
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
@@ -154,14 +154,6 @@ dotnet run --project tests/OpsKit.Verify -c Release
 ```
 
 覆盖：超时/实例解析、环境变量解析、排空状态机与回调顺序、探针、异常容错、管理端鉴权（默认账号/生产禁用/多账号/显式禁用）、审计环形缓冲、Prometheus 文本、真实 Kestrel 下的全部 HTTP 接口与自定义管理接口路径。
-
-## 与 RollsRoyce 的关系
-
-本仓库是从 RollsRoyce 服务端的管理端（`AdminController` 等）与优雅发布方案（`ServerLifecycle`、`/internal/drain`、K8s 滚动/蓝绿脚本、Prometheus 规则）抽取出的通用实现，去掉了 Fantasy/Mongo/业务接口依赖：
-
-- RollsRoyce 可直接把 `OpsKitOptions.EnvPrefix` 设为 `"RR_"`、`MetricPrefix` 设为 `"rr_"` 复用原有环境变量与指标名；
-- HTTP 入口不再依赖 Fantasy Web 场景端口分离，`UseOpsKit` 可挂在任意 ASP.NET Core 管线上（同一端口同时提供业务 `/admin` 与探针；若需要独立管理端口，可把中间件单独 `Use` 到另一个 Host）；
-- 业务自定义管理接口（房间/会话/发奖等）通过 `registry.MapGet/MapPost` 注册。
 
 ## 开发
 

@@ -3,7 +3,7 @@ using System;
 namespace OpsKit
 {
     /// <summary>
-    /// 轻量日志出口：默认写 Console；接入 ASP.NET Core / Fantasy / NLog 时设置 Info/Warning/Error 即可。
+    /// 轻量日志出口：默认写 Console；接入 ASP.NET Core / NLog / Serilog 时设置 Info/Warning/Error 即可。
     /// 日志回调抛异常不会影响业务。
     /// </summary>
     public static class OpsLog
