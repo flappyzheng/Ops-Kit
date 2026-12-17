@@ -1,0 +1,57 @@
+# OpsKit 通用 Prometheus 告警规则示例（默认指标前缀 opskit_；按实际阈值与 job 名调整）。
+groups:
+  - name: opskit-server.rules
+    rules:
+      - alert: OpsKitServerDown
+        expr: up{job="my-server"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "my-server 实例不可抓取 ({{ $labels.instance }})"
+          description: "Prometheus 抓取 /metrics 失败超过 1 分钟。"
+
+      - alert: OpsKitServerNotReady
+        expr: opskit_server_ready == 0 and on(instance) (opskit_server_lifecycle_state{state="Running"} == 1)
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "my-server 运行中但不可接流 ({{ $labels.instance }})"
+          description: "生命周期为 Running 但 readiness 探针失败超过 2 分钟：/ready 返回 503，检查依赖（数据库/下游）或就绪探针。"
+
+      - alert: OpsKitServerDrainingTooLong
+        expr: opskit_server_lifecycle_state{state="Draining"} == 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "my-server 处于 Draining 超过 10 分钟 ({{ $labels.instance }})"
+          description: "可能卡在排空处理器（等待房间/会话收尾/刷盘），检查日志与 /version 的 deadlineUnix。"
+
+      - alert: OpsKitServerDrainSlow
+        expr: opskit_drain_last_duration_seconds > 100 and opskit_drain_last_duration_seconds > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "my-server 排空耗时较长 ({{ $labels.instance }})"
+          description: "最近一次排空耗时 {{ $value }}s，检查 drain handler 与 graceful stop handler 耗时。"
+
+      - alert: OpsKitServerHttpActiveRequestsHigh
+        expr: opskit_http_active_requests > 50
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "my-server HTTP 在途请求偏高 ({{ $value }})"
+          description: "在途请求长时间过高，可能下游慢调用或请求堆积。"
+
+      - alert: OpsKitServerRestartLoop
+        expr: resets(opskit_server_uptime_seconds[10m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "my-server 进程频繁重启 ({{ $labels.instance }})"
+          description: "uptime 在 10 分钟内发生重置，检查崩溃日志与就绪/存活探针。"

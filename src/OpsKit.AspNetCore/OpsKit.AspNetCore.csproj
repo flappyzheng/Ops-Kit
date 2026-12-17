@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    OpsKit.AspNetCore：一行 app.UseOpsKit() 接入 /healthCheck /ready /version /metrics
+    /internal/drain /internal/shutdown 与 /admin 管理端（Basic Auth + 发布排空 + 审计 + 可扩展接口）。
+    目标 net10.0（使用 FrameworkReference Microsoft.AspNetCore.App，不需要额外 NuGet 包）。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>OpsKit.AspNetCore</AssemblyName>
+    <RootNamespace>OpsKit.AspNetCore</RootNamespace>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../OpsKit.Core/OpsKit.Core.csproj" />
+  </ItemGroup>
+</Project>

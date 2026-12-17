@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: my-server
+  labels:
+    app: my-server
+spec:
+  type: ClusterIP
+  selector:
+    app: my-server
+  ports:
+    # 业务 HTTP + OpsKit 运维接口（/healthCheck /ready /version /metrics）
+    - name: http
+      port: 3000
+      targetPort: 3000
+      protocol: TCP
+    # 管理端 /admin 与业务共用一个 HTTP 管线（同一端口）；如需单独暴露，
+    # 可在代码里把 OpsKitOptions.AdminPath 挂在独立端口，或由 Ingress 只对 3000 的 /admin 做内网白名单。
+    # 不建议把 /admin 直接暴露到公网。

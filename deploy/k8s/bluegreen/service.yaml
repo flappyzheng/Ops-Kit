@@ -1,0 +1,18 @@
+# 蓝绿发布：Service 通过 color 标签切流；同一时间只有一个颜色的 Deployment 有副本。
+# 初始状态：blue 运行（replicas: 2），green 为 0。配合 deploy/scripts/bluegreen-release.sh 使用。
+apiVersion: v1
+kind: Service
+metadata:
+  name: my-server
+  labels:
+    app: my-server
+spec:
+  type: ClusterIP
+  selector:
+    app: my-server
+    color: blue
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+      protocol: TCP

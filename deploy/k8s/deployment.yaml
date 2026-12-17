@@ -1,0 +1,87 @@
+# 滚动发布 Deployment 模板（把 my-server 全部替换成你的应用名 / 镜像地址）。
+# 关键点：
+#   - readinessProbe 指向 /ready：进入 Draining 后返回 503，K8s 立即摘流；
+#   - preStop 调用回环地址 /internal/drain：先摘流再排空，Pod 删除不丢在途请求；
+#   - terminationGracePeriodSeconds 必须大于 OPS_DRAIN_TIMEOUT_SECONDS + 收尾时间（这里 180 > 120）；
+#   - SIGTERM 同样触发 BeginDrain（需宿主 app.RegisterOpsKitSignals()）。
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: my-server
+  labels:
+    app: my-server
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: my-server
+  template:
+    metadata:
+      labels:
+        app: my-server
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "3000"
+        prometheus.io/path: "/metrics"
+    spec:
+      terminationGracePeriodSeconds: 180
+      # 有配置文件/迁移脚本时按需挂载 ConfigMap / Volume
+      # volumes:
+      #   - name: app-config
+      #     configMap:
+      #       name: my-server-config
+      containers:
+        - name: server
+          image: REPLACE_WITH_REGISTRY/REPLACE_WITH_APP:REPLACE_WITH_GIT_SHA
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: my-server-config
+            - secretRef:
+                name: my-server-secret
+          env:
+            # Pod 名会作为 OpsKit 实例标识（POD_NAME → ServerLifecycle.InstanceId）
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 1
+            successThreshold: 1
+          livenessProbe:
+            httpGet:
+              path: /healthCheck
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec:
+                command:
+                  - /bin/sh
+                  - -c
+                  - "curl -fsS -X POST \"http://127.0.0.1:${HTTP_PORT:-3000}/internal/drain?timeoutSec=${OPS_DRAIN_TIMEOUT_SECONDS:-120}\" || true"
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "256Mi"
+            limits:
+              cpu: "2"
+              memory: "2Gi"

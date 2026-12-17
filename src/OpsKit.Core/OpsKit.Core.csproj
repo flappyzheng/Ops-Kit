@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    OpsKit.Core：优雅发布状态机 / 管理端鉴权与审计 / 进程指标 / Prometheus 指标渲染。
+    不依赖 ASP.NET Core 与任何游戏框架，netstandard2.1，可直接用于 .NET 6+ 服务端。
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>OpsKit.Core</AssemblyName>
+    <RootNamespace>OpsKit</RootNamespace>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: my-server-config
+data:
+  # 运行模式：prod 下未配置 OPS_ADMIN_ACCOUNTS 时管理端自动禁用；local 用于本地联调
+  OPS_MODE: "prod"
+  # 排空超时（秒），必须小于 Deployment terminationGracePeriodSeconds（180）
+  OPS_DRAIN_TIMEOUT_SECONDS: "120"
+  # 服务版本（/version、/metrics 的 server_info 标签、发布脚本冒烟都依赖它）
+  OPS_VERSION: "REPLACE_WITH_GIT_SHA"
+  # 业务 HTTP 端口（与程序读取的端口变量保持一致；程序里 UseUrls 或 ASPNETCORE_URLS 指向它）
+  HTTP_PORT: "3000"
+  # ↓ 换成你自己的业务配置
+  APP_NAME: "my-server"

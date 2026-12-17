@@ -1,0 +1,35 @@
+# 工蜂 / GitLab CI 示例模板（按实际仓库地址、镜像仓库与项目路径替换）。
+stages:
+  - verify
+  - package
+
+variables:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  APP_PROJECT: "samples/MinimalServer/MinimalServer.csproj"
+  APP_DLL: "MinimalServer.dll"
+
+verify:
+  stage: verify
+  image: mcr.microsoft.com/dotnet/sdk:10.0
+  script:
+    - dotnet run --project tests/OpsKit.Verify/OpsKit.Verify.csproj -c Release
+    - dotnet publish "${APP_PROJECT}" -c Release -o dist -v q
+  artifacts:
+    expire_in: 7 days
+    paths:
+      - dist/
+
+package:
+  stage: package
+  needs: ["verify"]
+  script:
+    - docker build -f deploy/docker/Dockerfile.template
+        --build-arg APP_PROJECT="${APP_PROJECT}"
+        --build-arg APP_DLL="${APP_DLL}"
+        --build-arg GIT_SHA="${CI_COMMIT_SHORT_SHA}"
+        -t "${CR_REGISTRY}/${CR_NAMESPACE}/${APP_NAME}:${CI_COMMIT_SHA}" .
+    - docker push "${CR_REGISTRY}/${CR_NAMESPACE}/${APP_NAME}:${CI_COMMIT_SHA}"
+  only:
+    - main
+    - master

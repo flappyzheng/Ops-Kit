@@ -1,0 +1,50 @@
+# syntax=docker/dockerfile:1
+# OpsKit 通用 .NET 10 服务镜像模板。
+# 用法（构建上下文为仓库根目录）：
+#   docker build -f deploy/docker/Dockerfile.template \
+#     --build-arg APP_PROJECT=samples/MinimalServer/MinimalServer.csproj \
+#     --build-arg APP_DLL=MinimalServer.dll \
+#     --build-arg GIT_SHA=$(git rev-parse --short HEAD) \
+#     -t <registry>/<app>:$(git rev-parse --short HEAD) .
+# 注意：容器内必须保留 curl（preStop 排空与 HEALTHCHECK 使用）。
+# 有独立迁移工具时，可把另一个 csproj 一并 publish 到 /app/publish/migration 并修改 migration-job.yaml 的命令。
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+ARG APP_PROJECT=samples/MinimalServer/MinimalServer.csproj
+WORKDIR /src
+COPY . .
+RUN dotnet publish "${APP_PROJECT}" -c Release -o /app/publish /p:UseAppHost=false
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+WORKDIR /app
+ARG GIT_SHA=unknown
+ARG APP_DLL=MinimalServer.dll
+
+ENV TZ=Asia/Shanghai \
+    DOTNET_RUNNING_IN_CONTAINER=true \
+    DOTNET_CLI_TELEMETRY_OPTOUT=1 \
+    OPS_VERSION=${GIT_SHA} \
+    OPS_MODE=prod \
+    OPS_DRAIN_TIMEOUT_SECONDS=120 \
+    HTTP_PORT=3000 \
+    APP_DLL=${APP_DLL} \
+    ASPNETCORE_URLS=http://0.0.0.0:3000
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl tzdata \
+    && ln -snf /usr/share/zoneinfo/$TZ /etc/localtime \
+    && echo $TZ > /etc/timezone \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=build /app/publish /app
+
+# 业务端口（OpsKit 的 /healthCheck /ready /version /metrics /admin 都挂在同一个 HTTP 管线上）
+EXPOSE 3000
+
+HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=3 \
+    CMD curl -fsS "http://127.0.0.1:${HTTP_PORT:-3000}/healthCheck" || exit 1
+
+# SIGTERM 由 OpsKit RegisterOpsKitSignals() 转为 BeginDrain（排空后再退出）
+STOPSIGNAL SIGTERM
+
+ENTRYPOINT ["sh", "-c", "exec dotnet \"/app/${APP_DLL}\""]
