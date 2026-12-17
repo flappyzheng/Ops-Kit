@@ -6,7 +6,7 @@
 #   RELEASE_MODE=bluegreen deploy/scripts/release.sh    蓝绿发布
 #   deploy/scripts/release.sh --rollback                蓝绿回滚（切回非活跃颜色）
 # 环境变量：
-#   RELEASE_MODE=rolling|bluegreen     默认 rolling
+#   RELEASE_MODE=rolling|bluegreen|canary     默认 rolling
 #   BUILD_IMAGE=0|1                    默认 0；1 时按 Dockerfile 构建并 push
 #   DOCKERFILE=deploy/docker/Dockerfile.template
 #   APP_PROJECT=samples/MinimalServer/MinimalServer.csproj  APP_DLL=MinimalServer.dll
@@ -14,7 +14,8 @@
 #   IMAGE=<image:tag>                  外部指定镜像（优先于 REGISTRY/APP_NAME 推导）
 #   SKIP_VERIFY=1                      跳过本地测试（CI 已跑过时）
 #   NAMESPACE / DEPLOYMENT / SERVICE / CONTAINER / HTTP_PORT / ROLLOUT_TIMEOUT / SKIP_MIGRATION / AUTO_ROLLBACK
-#   会原样透传给 rolling-release.sh / bluegreen-release.sh。
+#   CANARY_STEPS / CANARY_PAUSE_SECONDS / AUTO_PROMOTE / TOTAL_REPLICAS
+#   会原样透传给 rolling-release.sh / bluegreen-release.sh / canary-release.sh。
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -28,9 +29,16 @@ APP_DLL="${APP_DLL:-MinimalServer.dll}"
 APP_NAME="${APP_NAME:-my-server}"
 REGISTRY="${REGISTRY:-}"
 
-# --rollback 只对蓝绿有意义，直接转发
+# --rollback / --promote 只对蓝绿/灰度有意义，直接转发
 if [ "${1:-}" = "--rollback" ]; then
-  APP_NAME="$APP_NAME" exec bash "$REPO_ROOT/deploy/scripts/bluegreen-release.sh" --rollback
+  if [ "$RELEASE_MODE" = "canary" ]; then
+    APP_NAME="$APP_NAME" exec bash "$REPO_ROOT/deploy/scripts/canary-release.sh" --rollback
+  else
+    APP_NAME="$APP_NAME" exec bash "$REPO_ROOT/deploy/scripts/bluegreen-release.sh" --rollback
+  fi
+fi
+if [ "${1:-}" = "--promote" ] && [ "$RELEASE_MODE" = "canary" ]; then
+  APP_NAME="$APP_NAME" exec bash "$REPO_ROOT/deploy/scripts/canary-release.sh" --promote
 fi
 
 IMAGE="${1:-${IMAGE:-}}"
@@ -62,6 +70,8 @@ fi
 
 if [ "$RELEASE_MODE" = "bluegreen" ]; then
   APP_NAME="$APP_NAME" exec bash "$REPO_ROOT/deploy/scripts/bluegreen-release.sh" "$IMAGE"
+elif [ "$RELEASE_MODE" = "canary" ]; then
+  APP_NAME="$APP_NAME" exec bash "$REPO_ROOT/deploy/scripts/canary-release.sh" "$IMAGE"
 else
   APP_NAME="$APP_NAME" exec bash "$REPO_ROOT/deploy/scripts/rolling-release.sh" "$IMAGE"
 fi

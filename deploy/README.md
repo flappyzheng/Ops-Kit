@@ -12,7 +12,8 @@
 | 调业务管理接口 | `admin-ops.sh call POST echo '{"a":1}'` | 对应 `registry.MapGet/MapPost` 注册的 `/admin/api/{path}` |
 | 滚动发布 | `deploy/scripts/rolling-release.sh <image:tag>` | 可选迁移 Job → `set image` → `rollout status` → 容器内冒烟 `/ready` `/healthCheck` `/version` 状态 `Running`；失败自动回滚镜像 |
 | 蓝绿发布 | `deploy/scripts/bluegreen-release.sh <image:tag>`；`--rollback` | 部署非活跃颜色 → 冒烟 → 切 Service `color` → 缩容旧颜色（preStop 排空） |
-| 一条命令发布 | `RELEASE_MODE=rolling BUILD_IMAGE=1 REGISTRY=<registry>/<team> APP_NAME=my-server deploy/scripts/release.sh` | 校验 → `docker build/push` → 调对应发布脚本；`RELEASE_MODE=bluegreen` 走蓝绿 |
+| 灰度发布 | `deploy/scripts/canary-release.sh <image:tag>`；`--promote` / `--rollback` | 按 `CANARY_STEPS`（默认 25,50,75）放大 canary 副本比例，每步 rollout + 容器内冒烟，观察 `CANARY_PAUSE_SECONDS` 后转正（`AUTO_PROMOTE=1`）或回滚 |
+| 一条命令发布 | `RELEASE_MODE=rolling BUILD_IMAGE=1 REGISTRY=<registry>/<team> APP_NAME=my-server deploy/scripts/release.sh` | 校验 → `docker build/push` → 调对应发布脚本；`RELEASE_MODE=bluegreen|canary` 走蓝绿/灰度 |
 
 ### 脚本环境变量速查
 
@@ -30,6 +31,7 @@
 | `AUTO_ROLLBACK` | `1` | 滚动失败自动回滚镜像；蓝绿发布切流后自动缩容旧颜色 |
 | `HTTP_BASE` / `ADMIN_BASE` / `ADMIN_PATH` / `ADMIN_USER` / `ADMIN_PASSWORD` | `http://127.0.0.1:3000` 等 | `admin-ops.sh` 用；生产务必显式传 `ADMIN_USER`/`ADMIN_PASSWORD` |
 | `APP_PROJECT` / `APP_DLL` / `DOCKERFILE` / `REGISTRY` / `IMAGE_TAG` | 见脚本 | 构建与冒烟用 |
+| `TOTAL_REPLICAS` / `CANARY_STEPS` / `CANARY_PAUSE_SECONDS` / `AUTO_PROMOTE` | 读取 stable 副本数 / `25,50,75` / `30` / `1` | 灰度发布用 |
 
 ## 1. 构建镜像
 
@@ -103,6 +105,17 @@ deploy/scripts/bluegreen-release.sh --rollback    # 切回非活跃颜色
 ```
 
 两套 Deployment 共享 ConfigMap/Secret；Service 通过 `selector.color` 唯一选流；脚本对目标颜色先做 `/ready`、`/healthCheck`、`/version` 冒烟，任一步失败都不切流并缩容目标颜色。
+
+**灰度发布**（`deploy/k8s/canary/`，按副本比例切流）：
+
+```bash
+kubectl apply -k deploy/k8s/canary/             # stable=4 副本运行、canary=0、Service 同时选中 stable/canary
+CANARY_STEPS=25,50,75 CANARY_PAUSE_SECONDS=30 deploy/scripts/canary-release.sh <image:tag>
+deploy/scripts/canary-release.sh --promote     # 把 canary 镜像转正到 stable 并缩容 canary
+deploy/scripts/canary-release.sh --rollback    # 缩容 canary 到 0，stable 不受影响
+```
+
+灰度按 canary 副本数 / 总副本数近似切流（`TOTAL_REPLICAS` 默认读取 stable 当前副本数，建议 ≥4；需要 10% 粒度可设 `TOTAL_REPLICAS=10 CANARY_STEPS=10,30,50`）。每步先 `rollout status` 等 canary 就绪，再在容器内冒烟 `/ready` `/healthCheck` `/version` 含 `Running`，失败或未就绪自动回滚（canary 缩 0、stable 恢复原副本数）。观察期后 `AUTO_PROMOTE=1` 自动转正，`AUTO_PROMOTE=0` 停留在最后一步等待人工 `--promote` / `--rollback`。
 
 ## 5. 监控与告警
 

@@ -1,0 +1,82 @@
+# 灰度发布（按副本比例切流）- stable 稳定版本（初始 replicas: 4）。
+# stable 与 canary 两个 Deployment 共用标签 app: my-server，由同一个 Service 选中；
+# canary 副本占比 ≈ 灰度比例（例如 4 副本中 canary=1 → 25% 流量）。
+# 配合 deploy/scripts/canary-release.sh 使用。
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: my-server-stable
+  labels:
+    app: my-server
+    track: stable
+spec:
+  replicas: 4
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: my-server
+      track: stable
+  template:
+    metadata:
+      labels:
+        app: my-server
+        track: stable
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "3000"
+        prometheus.io/path: "/metrics"
+    spec:
+      terminationGracePeriodSeconds: 180
+      containers:
+        - name: server
+          image: REPLACE_WITH_REGISTRY/REPLACE_WITH_APP:REPLACE_WITH_GIT_SHA
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: my-server-config
+            - secretRef:
+                name: my-server-secret
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 1
+            successThreshold: 1
+          livenessProbe:
+            httpGet:
+              path: /healthCheck
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec:
+                command:
+                  - /bin/sh
+                  - -c
+                  - "curl -fsS -X POST \"http://127.0.0.1:${HTTP_PORT:-3000}/internal/drain?timeoutSec=${OPS_DRAIN_TIMEOUT_SECONDS:-120}\" || true"
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "256Mi"
+            limits:
+              cpu: "2"
+              memory: "2Gi"

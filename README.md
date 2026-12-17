@@ -21,7 +21,7 @@
 - **Prometheus 指标**：`/metrics` 输出 `opskit_server_info`、`opskit_server_lifecycle_state`、`opskit_server_ready`、`opskit_drain_*`、`opskit_http_*`、`opskit_process_*`，支持 `OpsMetrics.RegisterGauge` 注册业务 Gauge，前缀可改。
 - **管理端 `/admin`**：内嵌单页（无外部静态资源），Basic Auth；总览 + 「发布」排空/停机 + 「接口」调用业务注册的自定义管理 API + 「审计」记录；所有 POST 自动记审计。
 - **零侵入中间件**：不依赖 Endpoint Routing / MVC，WebApplication、第三方框架 Web 管线、自定义 `app.Use(...)` 管线都能用。
-- **部署套件**：滚动与蓝绿两套 K8s 模板、`rolling-release.sh`、`bluegreen-release.sh`（自动回滚）、`admin-ops.sh`、`local-smoke.sh`、`release.sh`、Prometheus 规则、CI 示例。
+- **部署套件**：滚动、蓝绿、灰度三套 K8s 模板、`rolling-release.sh`、`bluegreen-release.sh`（自动回滚）、`admin-ops.sh`、`local-smoke.sh`、`release.sh`、Prometheus 规则、CI 示例。
 
 ## 快速开始
 
@@ -139,11 +139,13 @@ bash deploy/scripts/local-smoke.sh
 - `deploy/docker/Dockerfile.template`：.NET 10 多阶段构建模板（`APP_PROJECT`/`APP_DLL`/`GIT_SHA` 构建参数）。
 - `deploy/k8s/`：滚动发布（Deployment + Service + ConfigMap + Secret 示例 + PDB + 迁移 Job + kustomization）。
 - `deploy/k8s/bluegreen/`：蓝绿发布（blue/green 两套 Deployment + 按 `color` 切流的 Service）。
+- `deploy/k8s/canary/`：灰度发布（stable/canary 两套 Deployment，Service 同时选中，按副本比例切流）。
 - `deploy/scripts/rolling-release.sh`：迁移（可选）→ 更新镜像 → 等 rollout → 容器内冒烟 `/ready` `/healthCheck` `/version`，失败自动回滚镜像。
 - `deploy/scripts/bluegreen-release.sh`：部署非活跃颜色 → 冒烟 → 切 Service → 缩容旧颜色（走 preStop 排空）；`--rollback` 切回。
+- `deploy/scripts/canary-release.sh`：按 `CANARY_STEPS` 逐步放大 canary 副本比例 → 每步冒烟 → 转正或 `--rollback` 缩容 canary。
 - `deploy/scripts/admin-ops.sh`：运维命令行（健康/状态/指标/排空/停机/调用自定义接口/审计）。
 - `deploy/scripts/local-smoke.sh`：本地 publish + 启动 + 校验 + drain 优雅退出的冒烟脚本。
-- `deploy/scripts/release.sh`：一条命令（校验 → 构建推送 → 滚动/蓝绿）。
+- `deploy/scripts/release.sh`：一条命令（校验 → 构建推送 → 滚动/蓝绿/灰度，`RELEASE_MODE=rolling|bluegreen|canary`）。
 - `deploy/monitoring/`：Prometheus 抓取与告警规则示例。
 - `deploy/ci/gitlab-ci.example.yml`：CI 示例。
 

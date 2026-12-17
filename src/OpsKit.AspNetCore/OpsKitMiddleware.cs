@@ -299,12 +299,14 @@ namespace OpsKit.AspNetCore
             try
             {
                 var json = await route.Handler(context, body).ConfigureAwait(false);
+                // 业务 handler 可显式设置 Response.StatusCode（如 400/404）来返回非 200 状态码
+                var statusCode = context.Response.StatusCode == 0 ? StatusCodes.Status200OK : context.Response.StatusCode;
                 if (string.Equals(route.Method, "POST", StringComparison.OrdinalIgnoreCase))
                 {
-                    Audit(context, user, sub, context.Request.Query["target"].ToString(), rawBody ?? string.Empty, true, string.Empty);
+                    Audit(context, user, sub, context.Request.Query["target"].ToString(), rawBody ?? string.Empty, statusCode < 400, string.Empty);
                 }
 
-                await WriteJsonAsync(context, StatusCodes.Status200OK, json ?? "null").ConfigureAwait(false);
+                await WriteJsonAsync(context, statusCode, json ?? "null").ConfigureAwait(false);
             }
             catch (Exception e)
             {

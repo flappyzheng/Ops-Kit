@@ -21,6 +21,11 @@ deploy/
       deployment-green.yaml       my-server-green（replicas 0）
       service.yaml                按 selector.color 切流
       kustomization.yaml
+    canary/
+      deployment-stable.yaml      my-server-stable（replicas 4）
+      deployment-canary.yaml      my-server-canary（replicas 0）
+      service.yaml                只按 app 选中，同时包含 stable+canary
+      kustomization.yaml
   monitoring/
     prometheus-scrape.example.yaml   按 Pod 注解抓取 /metrics
     prometheus-rules.example.yaml    opskit_* 告警规则
@@ -29,6 +34,7 @@ deploy/
     admin-ops.sh                  运维命令行
     rolling-release.sh            滚动发布
     bluegreen-release.sh          蓝绿发布 / 回滚
+    canary-release.sh             灰度发布（按副本比例）/ 转正 / 回滚
     local-smoke.sh                本地 publish+启动+探针+drain 冒烟
     release.sh                    校验 →（可选）build/push → 滚动/蓝绿
 ```
@@ -86,7 +92,22 @@ kubectl apply -k deploy/k8s/                                # 先替换 kustomiz
   6. `AUTO_ROLLBACK=1` 时缩容旧颜色到 0（Pod 终止走 preStop 排空），轮询旧 Pod 消失（`deadline = now + ROLLOUT_TIMEOUT`）；
   7. 回滚：`deploy/scripts/bluegreen-release.sh --rollback`（切回非活跃颜色，不跑迁移）。
 
-## 5. 脚本环境变量
+## 5. 灰度发布（按副本比例切流）
+
+- 两套 Deployment：`${APP_NAME}-stable`（初始 4 副本）、`${APP_NAME}-canary`（初始 0 副本），标签都是 `app: ${APP_NAME}`，额外带 `track: stable|canary`。
+- Service 只选 `app: ${APP_NAME}`（不要带 `track`），因此流量按副本比例分布到 stable 和 canary。
+- 初始化：`kubectl apply -k deploy/k8s/canary/`。
+- 发布：`APP_NAME=my-server deploy/scripts/canary-release.sh <image:tag>`：
+  1. `scale canary=0` → （可选迁移 Job）→ `set image canary=<image>`；
+  2. 对 `CANARY_STEPS`（默认 `25,50,75`）逐个步骤：`canary=max(1, round(TOTAL*weight/100))`、`stable=TOTAL-canary`，分别 scale；
+  3. `rollout status canary` + 容器内冒烟 `/ready` `/healthCheck` `/version` 含 `Running`；失败自动回滚（canary→0，stable→TOTAL）；
+  4. 每步之间 `sleep CANARY_PAUSE_SECONDS`（默认 30）作为观察期；
+  5. 结束后 `AUTO_PROMOTE=1`（默认）把 canary 镜像 `set image` 到 stable → 等 stable rollout → 缩容 canary 到 0；`AUTO_PROMOTE=0` 保留最后一步比例，手动 `--promote` / `--rollback`。
+- 回滚：`canary-release.sh --rollback`（只缩容 canary，stable 不受影响）。
+- 粒度：`TOTAL_REPLICAS` 默认取 stable 当前副本数（建议 ≥4）；需要 10% 粒度设 `TOTAL_REPLICAS=10 CANARY_STEPS=10,30,50`。
+- 如需基于 Ingress 的精确权重（nginx `canary-weight`），可在 Service 前加 Ingress 分别指向 stable/canary Service；本模板默认不依赖 Ingress 控制器。
+
+## 6. 脚本环境变量
 
 ### rolling-release.sh `<image:tag>`
 
@@ -101,6 +122,20 @@ kubectl apply -k deploy/k8s/                                # 先替换 kustomiz
 | `MIGRATION_TIMEOUT` | `180` | 迁移 Job 超时秒数 |
 | `SKIP_MIGRATION` | `1` | `0` 时先跑 `deploy/k8s/migration-job.yaml`（替换 `REPLACE_WITH_IMAGE` 与 Job 名） |
 | `AUTO_ROLLBACK` | `1` | 失败自动 `set image` 回旧镜像 |
+
+### canary-release.sh `<image:tag> | --promote | --rollback`
+
+| 变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `NAMESPACE` | `default` | 命名空间 |
+| `APP_NAME` | `my-server` | Deployment 为 `${APP_NAME}-stable` / `${APP_NAME}-canary` |
+| `SERVICE` | `$APP_NAME` | Service 名（仅用于提示） |
+| `CONTAINER` / `HTTP_PORT` | `server` / `3000` | 冒烟用 |
+| `TOTAL_REPLICAS` | stable 当前副本数（为空/0 → 4） | 稳定版总副本数，决定灰度粒度 |
+| `CANARY_STEPS` | `25,50,75` | 灰度比例序列（1~99 整数，逗号分隔） |
+| `CANARY_PAUSE_SECONDS` | `30` | 每步之间观察等待秒数（0 不等待） |
+| `AUTO_PROMOTE` | `1` | 最后一步后是否自动把 canary 镜像转正到 stable |
+| `ROLLOUT_TIMEOUT` / `MIGRATION_TIMEOUT` / `SKIP_MIGRATION` / `JOB_NAME` | 同上 | 迁移 Job 可选 |
 
 ### bluegreen-release.sh `<image:tag> | --rollback`
 
@@ -143,7 +178,9 @@ kubectl apply -k deploy/k8s/                                # 先替换 kustomiz
 ```bash
 RELEASE_MODE=rolling BUILD_IMAGE=1 REGISTRY=<registry>/<team> APP_NAME=my-server deploy/scripts/release.sh
 RELEASE_MODE=bluegreen IMAGE=<image:tag> SKIP_VERIFY=1 deploy/scripts/release.sh
-deploy/scripts/release.sh --rollback
+RELEASE_MODE=canary IMAGE=<image:tag> SKIP_VERIFY=1 deploy/scripts/release.sh
+deploy/scripts/release.sh --rollback      # 蓝绿回滚 / 灰度回滚（RELEASE_MODE=canary 时）
+deploy/scripts/release.sh --promote       # 灰度转正（RELEASE_MODE=canary 时）
 ```
 
 - `BUILD_IMAGE=1` 时按 `DOCKERFILE`（默认 `deploy/docker/Dockerfile.template`）与 `APP_PROJECT` / `APP_DLL` / `TAG`（`IMAGE_TAG` 或 git 短 sha）`docker build` + `docker push`。

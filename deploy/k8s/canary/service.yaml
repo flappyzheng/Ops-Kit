@@ -1,0 +1,17 @@
+# 灰度发布：Service 只按 app 选中，同时包含 stable 与 canary 两组 Pod，
+# 流量按副本比例近似切分（canary 副本数 / 总副本数）。不要加 track 选择器。
+apiVersion: v1
+kind: Service
+metadata:
+  name: my-server
+  labels:
+    app: my-server
+spec:
+  type: ClusterIP
+  selector:
+    app: my-server
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+      protocol: TCP

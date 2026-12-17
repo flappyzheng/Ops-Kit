@@ -406,6 +406,11 @@ namespace OpsKit.Verify
                     text = body?["text"]?.GetValue<string>() ?? string.Empty,
                 }, "全服广播");
                 registry.MapPost("boom", (_, _) => throw new InvalidOperationException("boom"), "异常接口");
+                registry.MapGet("bad", ctx =>
+                {
+                    ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
+                    return new { ok = false, message = "bad request" };
+                }, "自定义 400");
                 configure?.Invoke(app, registry);
             });
 
@@ -488,7 +493,7 @@ namespace OpsKit.Verify
             AssertEq("local", ov.GetProperty("server").GetProperty("mode").GetString(), "overview mode");
             Assert(ov.GetProperty("process").GetProperty("pid").GetInt32() > 0, "overview pid");
             Assert(ov.TryGetProperty("http", out _), "overview http");
-            Assert(ov.TryGetProperty("routes", out var routesEl) && routesEl.GetArrayLength() == 3, "overview routes");
+            Assert(ov.TryGetProperty("routes", out var routesEl) && routesEl.GetArrayLength() == 4, "overview routes");
 
             var status = await Send(c, HttpMethod.Get, "/admin/api/lifecycle/status", basic: "admin:admin123");
             AssertEq(HttpStatusCode.OK, status.Status, "lifecycle status 200");
@@ -513,6 +518,10 @@ namespace OpsKit.Verify
             var boom = await Send(c, HttpMethod.Post, "/admin/api/boom", body: "{}", basic: "admin:admin123");
             AssertEq(HttpStatusCode.InternalServerError, boom.Status, "route exception 500");
             Assert(boom.Body.Contains("boom"), "route exception message");
+
+            var bad = await Send(c, HttpMethod.Get, "/admin/api/bad", basic: "admin:admin123");
+            AssertEq(HttpStatusCode.BadRequest, bad.Status, "custom handler status 400 honored");
+            Assert(bad.Body.Contains("bad request"), "custom handler 400 body");
 
             var missing = await Send(c, HttpMethod.Get, "/admin/api/nope", basic: "admin:admin123");
             AssertEq(HttpStatusCode.NotFound, missing.Status, "unknown custom route 404");

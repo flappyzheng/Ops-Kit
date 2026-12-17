@@ -152,6 +152,7 @@ terminationGracePeriodSeconds (180) > OPS_DRAIN_TIMEOUT_SECONDS (120) + 收尾�
 
 - **滚动发布**：`deploy/k8s/deployment.yaml` + `deploy/scripts/rolling-release.sh <image:tag>`（迁移 Job 可选 `SKIP_MIGRATION=0`；失败 `AUTO_ROLLBACK=1` 自动回滚镜像；容器内冒烟 `/ready` `/healthCheck` `/version` 含 `"state":"Running"`）。
 - **蓝绿发布**：`deploy/k8s/bluegreen/`（`${APP_NAME}-blue/green` + Service 按 `color` 切流）+ `deploy/scripts/bluegreen-release.sh <image:tag>` / `--rollback`；目标颜色先冒烟再切流，失败不切流并缩容目标颜色。
+- **灰度发布**：`deploy/k8s/canary/`（`${APP_NAME}-stable/canary`，Service 只选 `app` 按副本比例切流）+ `deploy/scripts/canary-release.sh <image:tag>`（`CANARY_STEPS=25,50,75` 逐步放大、每步冒烟、`CANARY_PAUSE_SECONDS` 观察、`AUTO_PROMOTE=1` 转正）/ `--promote` / `--rollback`。
 - **本地冒烟**：`bash deploy/scripts/local-smoke.sh`（publish → 启动 → 查探针/指标 → `/internal/drain` → 等退出）。
 - **运维命令行**：`HTTP_BASE=http://127.0.0.1:3000 bash deploy/scripts/admin-ops.sh health|version|status|overview|metrics|routes|audit 20|drain 120 "原因"|shutdown 0|call POST echo '{"a":1}'`。
 - 模板默认应用名 `my-server`、端口 `3000`，全部替换成你的应用名/镜像/环境变量后使用；详见 `references/k8s.md` 与 `deploy/README.md`。
@@ -186,6 +187,6 @@ OpsMetrics.RegisterGauge("rooms_active", "活跃房间数", () => RoomCountOrNul
 
 - `references/api.md`：Core / AspNetCore 全部公开 API 签名与行为。
 - `references/integration.md`：ASP.NET Core 最小 API、WebApplication `RunAsync`、已有 Web 场景管线、纯控制台（Core-only）接入步骤；环境变量/账号/探针/自定义接口完整示例。
-- `references/k8s.md`：Dockerfile 模板、K8s 滚动与蓝绿清单、Prometheus 抓取/告警、CI、脚本与参数速查。
+- `references/k8s.md`：Dockerfile 模板、K8s 滚动/蓝绿/灰度清单、Prometheus 抓取/告警、CI、脚本与参数速查。
 - `references/recipes.md`：常见配方（游戏服 drain 收尾、等待房间、数据库 readiness、业务 Gauge、自定义管理接口、多环境账号、独立管理端口、兼容旧前缀）。
 - `references/troubleshooting.md`：按症状排查表。
