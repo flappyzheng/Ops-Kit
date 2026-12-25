@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | `src/OpsKit.Core` | netstandard2.1（零依赖） | 生命周期状态机 `ServerLifecycle`、管理端鉴权 `AdminAuth`、审计 `AdminAuditLog`、指标 `OpsMetrics`、进程指标 `ProcessMetrics`、配置 `OpsKitOptions` |
 | `src/OpsKit.AspNetCore` | net10.0（`FrameworkReference Microsoft.AspNetCore.App`） | 一行 `app.UseOpsKit()` 接入全部 HTTP 接口与管理端页面、`RegisterOpsKitSignals()` 接管 SIGTERM/SIGINT、自定义管理接口注册表、内嵌管理面板 |
+| `src/OpsKit.Fantasy` | net10.0（引用 `Fantasy-Next.Server`） | Fantasy-Next 接入适配：`OpsKitHttpLifecycle`（HttpLifecycle 基类，自动 `UseOpsKit` + `RegisterAdmin` 回调）、`OpsKitFantasyLog`（OpsLog → Fantasy.Log 桥接）、`SceneThread`（后台线程投递回 Fantasy Scene 线程） |
 | `deploy/` | — | Dockerfile 模板、K8s 滚动/蓝绿清单、Prometheus 抓取与告警规则、CI 示例、运维/发布/冒烟脚本 |
 | `Plugins~/opskit` | — | 给 AI Agent（Claude Code / Codex 等）安装使用的 skill |
 | `samples/MinimalServer` | net10.0 | 最小可运行示例（`dotnet run` 即可看到管理端与探针） |
@@ -149,6 +150,27 @@ bash deploy/scripts/local-smoke.sh
 - `deploy/monitoring/`：Prometheus 抓取与告警规则示例。
 - `deploy/ci/gitlab-ci.example.yml`：CI 示例。
 
+## Fantasy-Next 接入（`OpsKit.Fantasy`）
+
+```csharp
+// 启动前：桥接日志 + Configure 进程级配置
+using OpsKit.Fantasy;
+OpsKitFantasyLog.BridgeToFantasyLog();
+ServerLifecycle.Configure(options);
+
+// Web 场景 Lifecycle：继承 OpsKitHttpLifecycle，只写业务管理接口
+[Collectible("Web")]
+public sealed class MyHttpLifecycle : OpsKitHttpLifecycle
+{
+    protected override OpsKitOptions? CreateOptions() => null; // 复用已 Configure 的配置
+    protected override void RegisterAdmin(OpsKitAdminRegistry registry, Scene webScene)
+        => registry.MapGet("/api/players", ...);
+}
+
+// 后台线程（如 drain handler）要访问 Scene：用 SceneThread 投递回场景线程
+await SceneThread.RunAsync(scene, () => DrainOnSceneAsync(...), e => Log.Error(e));
+```
+
 ## 自测
 
 ```bash
@@ -161,6 +183,7 @@ dotnet run --project tests/OpsKit.Verify -c Release
 
 ```bash
 dotnet build src/OpsKit.AspNetCore/OpsKit.AspNetCore.csproj -c Release
+dotnet build src/OpsKit.Fantasy/OpsKit.Fantasy.csproj -c Release
 dotnet run --project tests/OpsKit.Verify -c Release
 bash deploy/scripts/local-smoke.sh
 ```

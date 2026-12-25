@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0
+
+### 新增
+
+- **OpsKit.Fantasy**（net10.0，引用 `Fantasy-Next.Server` 1.0.5）：Fantasy-Next 服务端接入适配层
+  - `OpsKitHttpLifecycle`：`HttpLifecycle` 基类，自动调用 `UseOpsKit(CreateOptions(), registry => RegisterAdmin(registry, scene))`；业务只需重写 `CreateOptions` / `RegisterAdmin`。
+  - `OpsKitFantasyLog.BridgeToFantasyLog()`：把 `OpsLog.Info/Warning/Error` 桥接到 `Fantasy.Log`（未初始化时回落控制台）。
+  - `SceneThread.RunAsync(scene, action, onError)`：把后台线程工作 `Post` 回 Fantasy Scene 线程并等待完成，异常走 `onError`，不抛出；供 `ServerLifecycle` drain handler 等回调使用。
+
 ## 1.0.0
 
 首个版本：任意 .NET 服务即插即用的管理端 + 优雅发布 + 健康探针 + Prometheus 指标 + K8s 部署套件。

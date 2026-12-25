@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    OpsKit.Fantasy：Fantasy-Next 服务端接入 OpsKit 的适配层（net10.0）。
+    - OpsKitHttpLifecycle：HttpLifecycle 基类，自动 app.UseOpsKit 并把业务管理接口注册委托出去；
+    - OpsKitFantasyLog：OpsLog → Fantasy.Log 日志桥接；
+    - SceneThread：把后台线程（如 ServerLifecycle drain handler）的工作投递回 Fantasy Scene 线程执行。
+    不包含任何游戏业务接口；业务管理接口由使用方在 RegisterAdmin 中注册。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>OpsKit.Fantasy</AssemblyName>
+    <RootNamespace>OpsKit.Fantasy</RootNamespace>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Fantasy-Next.Server" Version="1.0.5" />
+    <ProjectReference Include="../OpsKit.Core/OpsKit.Core.csproj" />
+    <ProjectReference Include="../OpsKit.AspNetCore/OpsKit.AspNetCore.csproj" />
+  </ItemGroup>
+</Project>
